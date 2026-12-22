@@ -31,6 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
         store.onChange = { [weak self] in self?.updateButton(); self?.sync.request() }
         sync.start()
+        AgendaModel.shared.start()
         store.onAllDone = { [weak self] in
             self?.excitedUntil = Date().addingTimeInterval(3.5)
             self?.showCelebration()
@@ -69,6 +70,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             return true
         }
     }
+
+    func popoverWillShow(_ note: Notification) { PanelState.shared.open = true }
+    func popoverDidClose(_ note: Notification) { PanelState.shared.open = false }
 
     @objc func togglePopover() {
         if popover.isShown {
@@ -121,4 +125,17 @@ let app = NSApplication.shared
 let delegate = AppDelegate()
 app.delegate = delegate
 app.setActivationPolicy(.accessory)
+
+// Never shown (accessory app), but without an Edit menu ⌘C/⌘V/⌘Z do nothing in the text boxes.
+let edit = NSMenu(title: "Edit")
+edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
+edit.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "Z")
+edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+let editItem = NSMenuItem()
+editItem.submenu = edit
+app.mainMenu = NSMenu()
+app.mainMenu?.addItem(editItem)
 app.run()

@@ -4,6 +4,7 @@
 
 macOS 메뉴바 투두리스트. 눈 달린 구름을 누르면 목록이 열리고, 옆 숫자는 남은 할 일 수.
 터미널이나 Claude Code에서 `todo`로 추가·완료·삭제하면 바로 반영돼. 아이폰 미리알림과도 동기화돼.
+패널에서 오늘 일정도 같이 볼 수 있어.
 전부 끝내면 컨페티가 터지고, 남은 게 없는 동안 구름은 눈을 감고 자 🎉💤
 
 <p align="center"><img src="docs/celebrate.png" width="300"></p>
@@ -33,6 +34,8 @@ git clone https://github.com/fl03er/todo-bar.git && cd todo-bar
 첫 실행 때 로그인 항목에 등록돼. 끄려면 패널 아래 「로그인 시 실행」.
 
 ## 메뉴바
+- 시간표: 맨 위 칸에 메모장처럼 자유롭게 (`14:00-15:00 일정 정리`). 완료·지우기와 상관없이 남아 있어 (`~/.todo-bar/plan.txt`)
+- 오늘 일정: 맥 캘린더의 일정을 보여줘. 오늘이 비어 있으면 1년 안에서 가장 가까운 날의 일정을 D-day와 함께. 공휴일 캘린더는 빼
 - 추가: 입력칸에 쓰고 ⏎
 - 완료: 동그라미나 글자 클릭 (다시 누르면 취소)
 - 삭제: 항목에 마우스 올리고 ✕
@@ -54,6 +57,9 @@ Claude Code에서는 그냥 말하면 돼 ("장보기 추가해줘" → `todo ad
 - 할 일 목록은 `todo` CLI(TodoBar 메뉴바 앱)를 쓴다. 추가·완료·조회는 `todo ls / add / done / rm`.
 ```
 
+## 캘린더
+처음 실행할 때 캘린더 접근을 허용해 줘. 구글 캘린더는 시스템 설정 ▸ 인터넷 계정에서 구글 계정의 **캘린더**를 켜면 같이 보여.
+
 ## 아이폰 동기화
 앱이 미리알림(EventKit)의 `TodoBar` 목록과 양방향으로 맞추고, iCloud가 그걸 아이폰에 전달해.
 `~/.todo-bar/sync.json`에 마지막 동기화 상태를 기억해 두고, Mac·기준·미리알림을 비교해 바뀐 쪽을 반대편에 반영해. 둘 다 바뀌면 Mac 우선.
@@ -73,7 +79,7 @@ Claude Code에서는 그냥 말하면 돼 ("장보기 추가해줘" → `todo ad
 ## 구조
 ```
 Sources/Shared/TodoFile.swift   데이터 모델 + 파일 읽기/쓰기 (앱·CLI 공용)
-Sources/App/                    메뉴바 앱 (AppKit + SwiftUI), ReminderSync.swift = 미리알림 동기화
+Sources/App/                    메뉴바 앱 (AppKit + SwiftUI), ReminderSync.swift = 미리알림 동기화, Agenda.swift = 일정
 Sources/CLI/main.swift          todo CLI
 tools/make-icons.swift          assets/character.png로 앱 아이콘 생성
 promo/                          동기화 영상 소스 (HTML + 병렬 렌더러)

@@ -5,7 +5,7 @@
 #   ./build.sh release   universal build (Apple Silicon + Intel) zipped into dist/
 set -e
 cd "$(dirname "$0")"
-VERSION=1.6.0
+VERSION=1.7.0
 APP=TodoBar.app
 MIN=13.0
 
@@ -52,6 +52,8 @@ cat > "$B/Contents/Info.plist" <<PLIST
   <key>LSMinimumSystemVersion</key><string>$MIN</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
+  <key>NSCalendarsFullAccessUsageDescription</key><string>메뉴바 패널에 오늘 일정을 보여주려면 필요해요.</string>
+  <key>NSCalendarsUsageDescription</key><string>메뉴바 패널에 오늘 일정을 보여주려면 필요해요.</string>
   <key>NSRemindersFullAccessUsageDescription</key><string>아이폰 미리알림과 할 일을 동기화하려면 필요해요.</string>
   <key>NSRemindersUsageDescription</key><string>아이폰 미리알림과 할 일을 동기화하려면 필요해요.</string>
 </dict>
@@ -59,7 +61,8 @@ cat > "$B/Contents/Info.plist" <<PLIST
 PLIST
 xattr -cr "$B"
 codesign --force -s - "$B/Contents/MacOS/todo"
-codesign --force -s - "$B" || echo "warning: codesign failed"
+# A fixed designated requirement (instead of the per-build cdhash), so macOS keeps Calendar/Reminders permissions across rebuilds.
+codesign --force -s - -r='designated => identifier "io.github.todo-bar"' "$B" || echo "warning: codesign failed"
 rm -rf "$APP"
 ditto "$B" "$APP"
 echo "built $PWD/$APP"

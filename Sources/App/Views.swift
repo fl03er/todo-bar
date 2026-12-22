@@ -11,13 +11,21 @@ enum Theme { // purple, like the character's background
 
 // MARK: - Character
 
+/// Whether the popover is on screen. SwiftUI keeps its views alive after it closes, so animations pause themselves.
+final class PanelState: ObservableObject {
+    static let shared = PanelState()
+    @Published var open = false
+}
+
 /// The cloud with one eye (see CloudArt). At rest it blinks now and then and looks around;
 /// `excited`: the eye goes wide and rolls while the cloud hops. `asleep`: eye shut, no beam (nothing left to do).
 struct Buddy: View {
     var excited: Bool
     var asleep = false
+    @ObservedObject private var panel = PanelState.shared
     var body: some View {
-        TimelineView(.animation) { tl in
+        // 30 fps is plenty for a blink; the hop (excited) also runs in the cheer card, with the popover closed.
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: !excited && !panel.open)) { tl in
             Canvas { ctx, size in
                 ctx.withCGContext { cg in
                     CloudArt.draw(cg, in: CGRect(origin: .zero, size: size), t: tl.date.timeIntervalSinceReferenceDate, excited: excited, asleep: asleep)
@@ -76,6 +84,8 @@ struct ContentView: View {
         ZStack(alignment: .top) {
             VStack(spacing: 0) {
                 header
+                PlanBox()
+                AgendaBox()
                 input
                 if let e = store.error {
                     Text(e).font(.caption).foregroundStyle(.red).padding(.horizontal, 16).padding(.bottom, 8)
@@ -88,6 +98,7 @@ struct ContentView: View {
         }
         .frame(width: 320)
         .background(Color.white)
+        .onAppear { DispatchQueue.main.async { inputFocused = true } }
         .onReceive(store.$celebration.dropFirst()) { _ in celebrate() }
     }
 
@@ -199,6 +210,34 @@ struct ContentView: View {
         let id = confetti
         DispatchQueue.main.asyncAfter(deadline: .now() + 3.2) {
             if confetti == id { confetti = nil; excited = false }
+        }
+    }
+}
+
+/// A free-text day plan above the list ("14:00-15:00 일정 정리"). Plain memo: nothing here gets checked off or cleared.
+struct PlanBox: View {
+    private static var url: URL { TodoFile.dir.appendingPathComponent("plan.txt") }
+    @State private var text = (try? String(contentsOf: PlanBox.url, encoding: .utf8)) ?? ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("시간표").font(.system(size: 11, weight: .bold, design: .rounded)).foregroundStyle(Theme.deep).padding(.leading, 5)
+            // The hidden Text sets the height, so the box grows with its lines and scrolls past the maximum.
+            Text(text + " ")
+                .padding(.horizontal, 5)
+                .frame(maxWidth: .infinity, minHeight: 48, alignment: .topLeading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxHeight: 150, alignment: .top)
+                .hidden()
+                .overlay(TextEditor(text: $text).scrollContentBackground(.hidden).foregroundStyle(Theme.ink))
+                .font(.system(size: 13).monospacedDigit())
+        }
+        .padding(.horizontal, 7).padding(.vertical, 8)
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.light.opacity(0.6)))
+        .padding([.horizontal, .top], 12)
+        .onChange(of: text) { new in
+            try? FileManager.default.createDirectory(at: TodoFile.dir, withIntermediateDirectories: true)
+            try? new.write(to: Self.url, atomically: true, encoding: .utf8)
         }
     }
 }
