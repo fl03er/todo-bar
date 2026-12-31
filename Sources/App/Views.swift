@@ -1,12 +1,34 @@
 import SwiftUI
 
-enum Theme { // purple, like the character's background
-    static let light = Color(red: 0xB0 / 255, green: 0x98 / 255, blue: 0xF8 / 255) // #B098F8
-    static let deep = Color(red: 0x7C / 255, green: 0x55 / 255, blue: 0xF0 / 255)  // #7C55F0
-    static let mist = Color(red: 0xF4 / 255, green: 0xF0 / 255, blue: 0xFF / 255)  // pale lilac surface
-    static let ink = Color(red: 0x22 / 255, green: 0x1D / 255, blue: 0x33 / 255)
-    static let faded = Color(red: 0x94 / 255, green: 0x8F / 255, blue: 0xA8 / 255)
-    static let gradient = LinearGradient(colors: [light, deep], startPoint: .topLeading, endPoint: .bottomTrailing)
+enum Theme { // light text on a black sky; accents taken from the nebula
+    static let accent = Color(red: 0x8F / 255, green: 0xCB / 255, blue: 0xFF / 255) // #8FCBFF
+    static let pink = Color(red: 0xFF / 255, green: 0x6F / 255, blue: 0x8E / 255)   // #FF6F8E
+    static let ink = Color.white.opacity(0.94)
+    static let faded = Color.white.opacity(0.72)
+    static let line = Color.white.opacity(0.17)
+    static let hover = Color.white.opacity(0.10)
+}
+
+extension View {
+    /// One section of the panel: a clear black pane with a thin edge; it only dims the stars behind the text.
+    func section() -> some View {
+        frame(maxWidth: .infinity, alignment: .leading)
+            .background(.black.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.line))
+            .padding(.horizontal, 12).padding(.bottom, 10)
+    }
+}
+
+struct SectionTitle: View {
+    let text: String
+    var note = ""
+    var body: some View {
+        HStack {
+            Text(text).font(.system(size: 11, weight: .bold, design: .rounded)).foregroundStyle(Theme.accent)
+            Spacer()
+            Text(note).font(.system(size: 10, weight: .medium, design: .rounded)).foregroundStyle(Theme.faded)
+        }
+    }
 }
 
 // MARK: - Character
@@ -17,22 +39,24 @@ final class PanelState: ObservableObject {
     @Published var open = false
 }
 
-/// The cloud with one eye (see CloudArt). At rest it blinks now and then and looks around;
-/// `excited`: the eye goes wide and rolls while the cloud hops. `asleep`: eye shut, no beam (nothing left to do).
+/// The little nebula (see NebulaArt). At rest it sways while particles drift through it; `excited`: spins and pulses.
+/// `asleep`: dim and still (nothing left to do).
 struct Buddy: View {
     var excited: Bool
     var asleep = false
     @ObservedObject private var panel = PanelState.shared
+    @Environment(\.displayScale) private var scale
     var body: some View {
-        // 30 fps is plenty for a blink; the hop (excited) also runs in the cheer card, with the popover closed.
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: !excited && !panel.open)) { tl in
+        // At rest it moves so slowly that 15 fps is plenty; the spin (excited) also runs in the cheer card, with the popover closed.
+        TimelineView(.animation(minimumInterval: excited ? 1 / 30 : 1 / 15, paused: !excited && !panel.open)) { tl in
             Canvas { ctx, size in
-                ctx.withCGContext { cg in
-                    CloudArt.draw(cg, in: CGRect(origin: .zero, size: size), t: tl.date.timeIntervalSinceReferenceDate, excited: excited, asleep: asleep)
+                if let img = NebulaArt.image(Int(size.width * scale), Int(size.height * scale),
+                                             t: tl.date.timeIntervalSinceReferenceDate, excited: excited, asleep: asleep) {
+                    ctx.draw(Image(decorative: img, scale: scale), in: CGRect(origin: .zero, size: size))
                 }
             }
         }
-        .aspectRatio(CloudArt.aspect(), contentMode: .fit)
+        .aspectRatio(NebulaArt.aspect, contentMode: .fit)
     }
 }
 
@@ -44,7 +68,7 @@ struct Confetti: View {
     let pieces: [Piece] = (0..<70).map { _ in
         Piece(x: .random(in: 0.3...0.7), vx: .random(in: -170...170), vy: .random(in: -430 ... -200),
               spin: .random(in: -9...9), size: .random(in: 5...9),
-              color: [Theme.light, Theme.deep, Color(red: 1, green: 0.83, blue: 0.29), Color(red: 1, green: 0.56, blue: 0.69),
+              color: [Theme.accent, Theme.pink, .white, Color(red: 1, green: 0.83, blue: 0.29),
                       Color(red: 0.36, green: 0.86, blue: 0.7)].randomElement()!,
               round: .random())
     }
@@ -86,18 +110,17 @@ struct ContentView: View {
                 header
                 PlanBox()
                 AgendaBox()
-                input
                 if let e = store.error {
-                    Text(e).font(.caption).foregroundStyle(.red).padding(.horizontal, 16).padding(.bottom, 8)
+                    Text(e).font(.caption).foregroundStyle(Theme.pink).padding(12).section()
                 }
                 if store.allDone { cheer }
-                list
+                sections
                 footer
             }
             if let id = confetti { Confetti().id(id) }
         }
         .frame(width: 320)
-        .background(Color.white)
+        .background { StarrySky().ignoresSafeArea() } // under the arrow too
         .onAppear { DispatchQueue.main.async { inputFocused = true } }
         .onReceive(store.$celebration.dropFirst()) { _ in celebrate() }
     }
@@ -105,7 +128,8 @@ struct ContentView: View {
     private var header: some View {
         HStack(spacing: 12) {
             Buddy(excited: excited, asleep: store.remaining == 0 && !excited)
-                .frame(width: 44, height: 42)
+                .frame(width: 60, height: 51).padding(-5) // the particles may fly over the edge
+                .help(NebulaArt.credit)
                 .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
                 .scaleEffect(bounce ? 1.18 : 1)
                 .rotationEffect(.degrees(bounce ? -8 : 0))
@@ -114,16 +138,9 @@ struct ContentView: View {
                 Text(subtitle).font(.system(size: 12, weight: .medium, design: .rounded)).opacity(0.9)
             }
             Spacer()
-            if !store.todos.isEmpty {
-                Text("\(store.todos.count - store.remaining)/\(store.todos.count)")
-                    .font(.system(size: 12, weight: .semibold, design: .rounded).monospacedDigit())
-                    .padding(.horizontal, 8).padding(.vertical, 3)
-                    .background(.white.opacity(0.22), in: Capsule())
-            }
         }
         .foregroundStyle(.white)
         .padding(.horizontal, 16).padding(.vertical, 14)
-        .background(Theme.gradient)
     }
 
     private var subtitle: String {
@@ -134,57 +151,69 @@ struct ContentView: View {
 
     private var input: some View {
         HStack(spacing: 8) {
-            Image(systemName: "plus").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.deep)
-            TextField("할 일 추가", text: $draft)
+            Image(systemName: "plus").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.accent)
+            TextField("할 일 추가", text: $draft, prompt: Text("할 일 추가").foregroundColor(Theme.faded))
                 .textFieldStyle(.plain)
                 .font(.system(size: 13))
                 .focused($inputFocused)
                 .onSubmit { store.add(draft); draft = "" }
         }
-        .padding(.horizontal, 12).padding(.vertical, 9)
-        .background(Theme.mist, in: RoundedRectangle(cornerRadius: 10))
-        .padding(12)
+        .foregroundStyle(Theme.ink)
+        .padding(.horizontal, 10).padding(.vertical, 8)
+        .background(.black.opacity(0.4), in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.2)))
+        .padding(.horizontal, 10).padding(.bottom, 6)
     }
 
     private var cheer: some View {
         HStack(spacing: 8) {
             Text("🎉").font(.system(size: 18))
-            Text("오늘 할 일을 전부 끝냈어요!").font(.system(size: 13, weight: .semibold, design: .rounded)).foregroundStyle(Theme.deep)
+            Text("오늘 할 일을 전부 끝냈어요!").font(.system(size: 13, weight: .semibold, design: .rounded)).foregroundStyle(Theme.ink)
             Spacer()
         }
         .padding(.horizontal, 12).padding(.vertical, 10)
-        .background(Theme.mist, in: RoundedRectangle(cornerRadius: 10))
-        .padding(.horizontal, 12).padding(.bottom, 8)
+        .section()
         .transition(.scale.combined(with: .opacity))
     }
 
-    @ViewBuilder private var list: some View {
-        if store.todos.isEmpty {
-            VStack(spacing: 6) {
-                Text("할 일이 없어요").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.faded)
-                Text("위에 적거나, 터미널에서 todo add …").font(.system(size: 11)).foregroundStyle(Theme.faded.opacity(0.8))
-            }
-            .frame(maxWidth: .infinity).padding(.vertical, 26)
-        } else {
-            let rows = VStack(spacing: 0) {
-                ForEach(store.sorted) { t in
-                    TodoRow(todo: t, toggle: { withAnimation(.easeOut(duration: 0.2)) { store.toggle(t.id) } },
-                            remove: { withAnimation { store.remove(t.id) } })
-                }
-            }
-            if store.todos.count > 8 {
-                ScrollView { rows }.frame(height: 340)
+    /// What is left to do and what was just done, each in its own pane.
+    @ViewBuilder private var sections: some View {
+        let open = store.todos.filter { !$0.done }, done = store.todos.filter(\.done)
+        VStack(spacing: 0) {
+            SectionTitle(text: "남은 일").padding(.horizontal, 12).padding(.top, 9).padding(.bottom, 7)
+            input
+            if open.isEmpty {
+                Text("위에 적거나, 터미널에서 todo add …").font(.system(size: 11)).foregroundStyle(Theme.faded)
+                    .frame(maxWidth: .infinity).padding(.top, 8).padding(.bottom, 16)
+            } else if open.count > 8 {
+                ScrollView { rows(open) }.frame(height: 340)
             } else {
-                rows
+                rows(open)
             }
         }
+        .section()
+        if !done.isEmpty {
+            VStack(spacing: 0) {
+                SectionTitle(text: "완료", note: "잠시 뒤 지워져요 · 누르면 취소").padding(.horizontal, 12).padding(.top, 9).padding(.bottom, 3)
+                rows(done)
+            }
+            .section()
+        }
+    }
+
+    private func rows(_ todos: [Todo]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(todos) { t in
+                if t.id != todos.first?.id { Rectangle().fill(Theme.line).frame(height: 1).padding(.leading, 40) }
+                TodoRow(todo: t, toggle: { withAnimation(.easeOut(duration: 0.2)) { store.toggle(t.id) } },
+                        remove: { withAnimation { store.remove(t.id) } })
+            }
+        }
+        .padding(.bottom, 4)
     }
 
     private var footer: some View {
         HStack {
-            if store.todos.contains(where: \.done) {
-                Button("완료 항목 지우기") { withAnimation { store.clearDone() } }
-            }
             Spacer()
             Button(launchAtLogin ? "☑ 로그인 시 실행" : "☐ 로그인 시 실행") {
                 if LoginItem.set(!launchAtLogin) { launchAtLogin.toggle() }
@@ -195,9 +224,7 @@ struct ContentView: View {
         .buttonStyle(.plain)
         .font(.system(size: 11, weight: .medium))
         .foregroundStyle(Theme.faded)
-        .padding(.horizontal, 16).padding(.vertical, 10)
-        .overlay(alignment: .top) { Rectangle().fill(Theme.mist).frame(height: 1) }
-        .padding(.top, 6)
+        .padding(.horizontal, 16).padding(.top, 2).padding(.bottom, 12)
     }
 
     private func celebrate() {
@@ -221,7 +248,7 @@ struct PlanBox: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("시간표").font(.system(size: 11, weight: .bold, design: .rounded)).foregroundStyle(Theme.deep).padding(.leading, 5)
+            SectionTitle(text: "시간표").padding(.horizontal, 5)
             // The hidden Text sets the height, so the box grows with its lines and scrolls past the maximum.
             Text(text + " ")
                 .padding(.horizontal, 5)
@@ -233,8 +260,7 @@ struct PlanBox: View {
                 .font(.system(size: 13).monospacedDigit())
         }
         .padding(.horizontal, 7).padding(.vertical, 8)
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.light.opacity(0.6)))
-        .padding([.horizontal, .top], 12)
+        .section()
         .onChange(of: text) { new in
             try? FileManager.default.createDirectory(at: TodoFile.dir, withIntermediateDirectories: true)
             try? new.write(to: Self.url, atomically: true, encoding: .utf8)
@@ -244,19 +270,18 @@ struct PlanBox: View {
 
 /// The card that pops under the menu bar icon when everything gets done from outside the panel.
 struct CheerCard: View {
-    let count: Int
     var body: some View {
         ZStack {
             VStack(spacing: 8) {
-                Buddy(excited: true).frame(width: 60, height: 57)
+                Buddy(excited: true).frame(width: 82, height: 70).padding(-6)
                 Text("전부 끝! 🎉").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(.white)
-                Text("\(count)개 모두 완료했어요").font(.system(size: 11, weight: .medium, design: .rounded))
+                Text("할 일을 모두 완료했어요").font(.system(size: 11, weight: .medium, design: .rounded))
                     .foregroundStyle(.white.opacity(0.9))
             }
             Confetti()
         }
         .frame(width: 230, height: 150)
-        .background(Theme.gradient, in: RoundedRectangle(cornerRadius: 16))
+        .background(StarrySky())
         .clipShape(RoundedRectangle(cornerRadius: 16))
     }
 }
@@ -271,10 +296,10 @@ struct TodoRow: View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Button(action: toggle) {
                 ZStack {
-                    Circle().strokeBorder(todo.done ? Color.clear : Theme.light, lineWidth: 1.6)
+                    Circle().strokeBorder(todo.done ? Color.clear : Theme.accent, lineWidth: 1.6)
                     if todo.done {
-                        Circle().fill(Theme.gradient)
-                        Image(systemName: "checkmark").font(.system(size: 9, weight: .heavy)).foregroundStyle(.white)
+                        Circle().fill(Theme.accent)
+                        Image(systemName: "checkmark").font(.system(size: 9, weight: .heavy)).foregroundStyle(.black)
                     }
                 }
                 .frame(width: 18, height: 18)
@@ -298,12 +323,12 @@ struct TodoRow: View {
                 .buttonStyle(.plain).help("삭제")
             } else {
                 Text("#\(todo.id)").font(.system(size: 10, design: .rounded).monospacedDigit())
-                    .foregroundStyle(Theme.faded.opacity(0.6))
+                    .foregroundStyle(Theme.faded)
                     .help("CLI 번호: todo done \(todo.id)")
             }
         }
-        .padding(.horizontal, 16).padding(.vertical, 8)
-        .background(hover ? Theme.mist.opacity(0.7) : .clear)
+        .padding(.horizontal, 12).padding(.vertical, 9)
+        .background(hover ? Theme.hover : .clear)
         .onHover { hover = $0 }
     }
 }

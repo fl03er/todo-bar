@@ -7,8 +7,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     var statusItem: NSStatusItem!
     let popover = NSPopover()
 
-    var eyeTimer: Timer?
-    var lastEyes = "" // what the icon last drew; redraw only when it changes
+    var iconTimer: Timer?
+    var lastIcon = "" // what the icon last drew; redraw only when it changes
     var excitedUntil = Date.distantPast
 
     func applicationDidFinishLaunching(_ note: Notification) {
@@ -26,7 +26,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         popover.contentViewController = host
         popover.behavior = .transient
         popover.animates = true
-        popover.appearance = NSAppearance(named: .aqua)
+        popover.appearance = NSAppearance(named: .darkAqua)
+        if #available(macOS 14, *) { popover.hasFullSizeContent = true } // the sky also fills the arrow
         popover.delegate = self
 
         store.onChange = { [weak self] in self?.updateButton(); self?.sync.request() }
@@ -38,37 +39,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         }
         updateButton()
 
-        // Animate the menu bar eyes. Redraws only when they actually moved, so it idles almost free.
-        let timer = Timer(timeInterval: 1 / 30, repeats: true) { [weak self] _ in self?.tickEyes() }
+        // Animate the menu bar icon. 12 fps at rest: it moves so slowly that more would not show.
+        let timer = Timer(timeInterval: 1 / 30, repeats: true) { [weak self] _ in self?.tickIcon() }
         RunLoop.main.add(timer, forMode: .common)
-        eyeTimer = timer
+        iconTimer = timer
     }
 
     func updateButton() {
         guard let b = statusItem?.button else { return }
-        lastEyes = ""; tickEyes()
+        lastIcon = ""; tickIcon()
         let n = store.remaining
         b.attributedTitle = n == 0 ? NSAttributedString() : NSAttributedString(
             string: " \(n)", attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold)])
         b.toolTip = store.todos.isEmpty ? "할 일 없음" : (n == 0 ? "전부 끝!" : "할 일 \(n)개 남음")
     }
 
-    func tickEyes() {
+    func tickIcon() {
         guard let b = statusItem?.button else { return }
         let t = Date().timeIntervalSinceReferenceDate
         let excited = Date() < excitedUntil
-        let g = CloudArt.gaze(t), lid = CloudArt.blink(t)
-        let asleep = !excited && store.remaining == 0 // nothing left to do: the cloud sleeps
-        let key = excited ? "\(t)" : asleep ? "asleep" : String(format: "%.2f %.2f %.2f", g.x, g.y, lid)
-        if key == lastEyes { return }
-        lastEyes = key
-        let h: CGFloat = 26 // fills the (notch-height) menu bar
-        let beam: CGFloat = 0.3 // a shorter beam than the artwork's, so the cloud stays readable at this size
-        b.image = NSImage(size: NSSize(width: (h * CloudArt.aspect(beam: beam)).rounded(), height: h), flipped: true) { r in
-            guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
-            CloudArt.draw(ctx, in: r, t: t, excited: excited, asleep: asleep, beam: beam)
-            return true
-        }
+        let asleep = !excited && store.remaining == 0 // nothing left to do: the nebula goes dim
+        let key = excited ? "\(t)" : asleep ? "asleep" : "\(Int(t * 12))"
+        if key == lastIcon { return }
+        lastIcon = key
+        let h: CGFloat = 30, w = (h * NebulaArt.aspect).rounded() // the nebula fills 25 of it, the rest is for what flies out
+        let scale = b.window?.backingScaleFactor ?? 2
+        guard let img = NebulaArt.image(Int(w * scale), Int(h * scale), t: t, excited: excited, asleep: asleep) else { return }
+        b.image = NSImage(cgImage: img, size: NSSize(width: w, height: h))
     }
 
     func popoverWillShow(_ note: Notification) { PanelState.shared.open = true }
@@ -106,7 +103,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         panel.hasShadow = true
         panel.ignoresMouseEvents = true
         panel.collectionBehavior = [.canJoinAllSpaces, .transient]
-        panel.contentView = NSHostingView(rootView: CheerCard(count: store.todos.count))
+        panel.contentView = NSHostingView(rootView: CheerCard())
         panel.alphaValue = 0
         panel.orderFrontRegardless()
         NSAnimationContext.runAnimationGroup { $0.duration = 0.2; panel.animator().alphaValue = 1 }

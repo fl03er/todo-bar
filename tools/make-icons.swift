@@ -1,6 +1,6 @@
-// Makes AppIcon.icns from assets/character.png (the cloud artwork on purple).
+// Makes AppIcon.icns from assets/character.png (the nebula artwork from tools/bake-nebula.py).
 //   swift tools/make-icons.swift <outdir>
-// The menu bar icon and in-app character are drawn in code (Sources/App/CloudArt.swift).
+// The menu bar icon and in-app character are drawn in code (Sources/App/NebulaArt.swift).
 import AppKit
 
 let out = URL(fileURLWithPath: CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "build/icons")
@@ -8,7 +8,7 @@ try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: t
 
 guard let src = NSImage(contentsOfFile: "assets/character.png"),
       let cg = src.cgImage(forProposedRect: nil, context: nil, hints: nil) else { fatalError("assets/character.png missing") }
-// A centred square, keeping the top (the cloud) and trimming the sides.
+// A centred square.
 let side = min(cg.width, cg.height)
 let crop = cg.cropping(to: CGRect(x: (cg.width - side) / 2, y: 0, width: side, height: side))!
 

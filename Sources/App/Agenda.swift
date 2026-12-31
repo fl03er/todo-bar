@@ -83,7 +83,7 @@ struct AgendaBox: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("오늘 일정").font(.system(size: 11, weight: .bold, design: .rounded)).foregroundStyle(Theme.deep)
+            SectionTitle(text: "오늘 일정")
             switch model.access {
             case .unknown:
                 note("캘린더 접근 허용 창이 떠 있으면 허용을 눌러 주세요.")
@@ -98,10 +98,8 @@ struct AgendaBox: View {
                 }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 12).padding(.vertical, 9)
-        .background(Theme.mist, in: RoundedRectangle(cornerRadius: 10))
-        .padding(.horizontal, 12).padding(.top, 8)
+        .section()
         .onAppear { model.start() }
     }
 
@@ -110,7 +108,7 @@ struct AgendaBox: View {
         let left = cal.dateComponents([.day], from: cal.startOfDay(for: model.now), to: day).day ?? 0
         return VStack(alignment: .leading, spacing: 5) {
             Text("다음 일정 · \(left == 1 ? "내일" : Self.date.string(from: day)) · D-\(left)")
-                .font(.system(size: 11, weight: .semibold, design: .rounded)).foregroundStyle(Theme.deep.opacity(0.85))
+                .font(.system(size: 11, weight: .semibold, design: .rounded)).foregroundStyle(Theme.accent)
                 .padding(.top, 3)
             rows(model.next, dimPast: false)
         }

@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 import CoreServices
 
 /// The list as the app shows it. Reloads whenever todos.json changes on disk (CLI, Claude Code, an editor…).
@@ -13,7 +13,6 @@ final class TodoStore: ObservableObject {
 
     var remaining: Int { todos.filter { !$0.done }.count }
     var allDone: Bool { !todos.isEmpty && remaining == 0 }
-    var sorted: [Todo] { todos.filter { !$0.done } + todos.filter(\.done) }
 
     private var stream: FSEventStreamRef?
     private var timer: Timer?
@@ -40,7 +39,16 @@ final class TodoStore: ObservableObject {
         }
     }
     func remove(_ id: Int) { mutate { $0.removeAll { $0.id == id } } }
-    func clearDone() { mutate { $0.removeAll(where: \.done) } }
+
+    /// Done items stay for a moment, so a wrong click can be taken back, and then go by themselves.
+    /// (ReminderSync then removes them from the iPhone's list too.)
+    private static let keepDone: TimeInterval = 10
+    private func clearDone() {
+        let limit = Date().addingTimeInterval(-Self.keepDone)
+        func isOld(_ t: Todo) -> Bool { t.done && (t.doneAt ?? .distantPast) <= limit }
+        guard todos.contains(where: isOld) else { return }
+        withAnimation { mutate { $0.removeAll(where: isOld) } }
+    }
 
     private func mutate(_ change: (inout [Todo]) -> Void) {
         do { apply(try TodoFile.update(change)); error = nil } catch { self.error = "\(error)" }
@@ -76,7 +84,7 @@ final class TodoStore: ObservableObject {
             FSEventStreamStart(s)
             stream = s
         }
-        // Safety net in case the folder is deleted and recreated under the stream.
-        timer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in self?.reload() }
+        // Clears what is done; the reload is a safety net in case the folder is deleted and recreated under the stream.
+        timer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in self?.reload(); self?.clearDone() }
     }
 }
