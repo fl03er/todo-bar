@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Cuts the Dumbbell Nebula (M27) out of the photo for the menu bar icon, the in-app character and the app icon.
+"""Cuts the Dumbbell Nebula (M27) out of the photo for the menu bar icon, the panel's background and the app icon.
 
     python3 tools/bake-nebula.py <photo.jpg>
 
-Writes assets/nebula.png (transparent cut-out, animated by Sources/App/NebulaArt.swift) and assets/character.png
+Writes assets/nebula.png (transparent cut-out, animated by NebulaArt.swift and NebulaBackdrop.swift) and assets/character.png
 (app icon picture). Needs numpy, scipy and Pillow. The photo (950 x 1026, not in the repo):
     https://commons.wikimedia.org/wiki/File:M27_-_32-inch_Schulman_Telescope,_Mount_Lemmon.jpg
     Adam Block/Steward Observatory/University of Arizona, CC BY-SA 3.0 US. The two pictures made here are too.
@@ -20,7 +20,6 @@ EDGE = [(470, 203), (560, 198), (650, 200), (730, 232), (800, 284), (850, 345), 
         (700, 690), (645, 755), (560, 808), (470, 834), (385, 838), (290, 826), (200, 795), (130, 752), (84, 685), (68, 610),
         (80, 540), (118, 482), (178, 425), (228, 345), (295, 270), (375, 224)]
 BOX = (6, 126, 930, 910)       # what the cut-out keeps: room for the wisps and for particles flying out
-WIDTH = 360
 
 photo = np.asarray(Image.open(sys.argv[1]).convert('RGB')) / 255.0
 assert photo.shape[:2] == (1026, 950), 'expected the 950 x 1026 photo'
@@ -53,14 +52,11 @@ rgb = art * solid + glow * (1 - solid)
 alpha = solid[..., 0] + (1 - solid[..., 0]) * glow.max(-1)
 
 x0, y0, x1, y1 = BOX
-rgba = np.dstack([rgb, alpha])[y0:y1, x0:x1]                            # premultiplied, so scaling keeps clean edges
-size = (WIDTH, round(WIDTH * (y1 - y0) / (x1 - x0)))
-small = np.dstack([np.asarray(Image.fromarray(rgba[..., k].astype('f4')).resize(size, Image.LANCZOS)) for k in range(4)])
-small[..., :3] /= np.maximum(small[..., 3:], 1e-3)
-Image.fromarray((np.clip(small, 0, 1) * 255).round().astype('u1')).save('assets/nebula.png', optimize=True)
+cut = np.dstack([rgb / np.maximum(alpha, 1e-3)[..., None], alpha])[y0:y1, x0:x1]
+Image.fromarray((np.clip(cut, 0, 1) * 255).round().astype('u1')).save('assets/nebula.png', optimize=True)
 
 # App icon: the photo itself, squared around the nebula.
 cx, cy, half = 468, 518, 468
 Image.fromarray((photo[cy - half:cy + half, cx - half:cx + half] * 255).round().astype('u1')).resize((1024, 1024), Image.LANCZOS)\
     .save('assets/character.png', optimize=True)
-print('assets/nebula.png', size, '· assets/character.png 1024 x 1024')
+print('assets/nebula.png', cut.shape[1::-1], '· assets/character.png 1024 x 1024')

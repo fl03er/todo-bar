@@ -10,10 +10,10 @@ enum Theme { // light text on a black sky; accents taken from the nebula
 }
 
 extension View {
-    /// One section of the panel: a clear black pane with a thin edge; it only dims the stars behind the text.
+    /// One section of the panel: a clear black pane with a thin edge; it only dims the sky behind the text.
     func section() -> some View {
         frame(maxWidth: .infinity, alignment: .leading)
-            .background(.black.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
+            .background(.black.opacity(0.42), in: RoundedRectangle(cornerRadius: 12))
             .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.line))
             .padding(.horizontal, 12).padding(.bottom, 10)
     }
@@ -39,19 +39,14 @@ final class PanelState: ObservableObject {
     @Published var open = false
 }
 
-/// The little nebula (see NebulaArt). At rest it sways while particles drift through it; `excited`: spins and pulses.
-/// `asleep`: dim and still (nothing left to do).
+/// The little nebula of the menu bar (see NebulaArt), spinning and pulsing.
 struct Buddy: View {
-    var excited: Bool
-    var asleep = false
-    @ObservedObject private var panel = PanelState.shared
     @Environment(\.displayScale) private var scale
     var body: some View {
-        // At rest it moves so slowly that 15 fps is plenty; the spin (excited) also runs in the cheer card, with the popover closed.
-        TimelineView(.animation(minimumInterval: excited ? 1 / 30 : 1 / 15, paused: !excited && !panel.open)) { tl in
+        TimelineView(.animation(minimumInterval: 1 / 30)) { tl in
             Canvas { ctx, size in
                 if let img = NebulaArt.image(Int(size.width * scale), Int(size.height * scale),
-                                             t: tl.date.timeIntervalSinceReferenceDate, excited: excited, asleep: asleep) {
+                                             t: tl.date.timeIntervalSinceReferenceDate, excited: true, asleep: false) {
                     ctx.draw(Image(decorative: img, scale: scale), in: CGRect(origin: .zero, size: size))
                 }
             }
@@ -99,7 +94,6 @@ struct ContentView: View {
     @ObservedObject var store: TodoStore
     @State private var draft = ""
     @State private var confetti: UUID?
-    @State private var bounce = false
     @State private var excited = false
     @FocusState private var inputFocused: Bool
     @State private var launchAtLogin = LoginItem.isOn
@@ -120,27 +114,27 @@ struct ContentView: View {
             if let id = confetti { Confetti().id(id) }
         }
         .frame(width: 320)
-        .background { StarrySky().ignoresSafeArea() } // under the arrow too
+        .background { // under the arrow too
+            ZStack {
+                StarrySky()
+                NebulaBackdrop(excited: excited, asleep: store.remaining == 0 && !excited)
+            }
+            .ignoresSafeArea()
+        }
         .onAppear { DispatchQueue.main.async { inputFocused = true } }
         .onReceive(store.$celebration.dropFirst()) { _ in celebrate() }
     }
 
     private var header: some View {
-        HStack(spacing: 12) {
-            Buddy(excited: excited, asleep: store.remaining == 0 && !excited)
-                .frame(width: 60, height: 51).padding(-5) // the particles may fly over the edge
-                .help(NebulaArt.credit)
-                .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
-                .scaleEffect(bounce ? 1.18 : 1)
-                .rotationEffect(.degrees(bounce ? -8 : 0))
-            VStack(alignment: .leading, spacing: 2) {
-                Text("할 일").font(.system(size: 17, weight: .bold, design: .rounded))
-                Text(subtitle).font(.system(size: 12, weight: .medium, design: .rounded)).opacity(0.9)
-            }
-            Spacer()
+        VStack(alignment: .leading, spacing: 2) {
+            Text("할 일").font(.system(size: 17, weight: .bold, design: .rounded))
+            Text(subtitle).font(.system(size: 12, weight: .medium, design: .rounded)).opacity(0.9)
         }
         .foregroundStyle(.white)
-        .padding(.horizontal, 16).padding(.vertical, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .help(NebulaArt.credit)
+        .padding(.horizontal, 24).padding(.vertical, 14)
     }
 
     private var subtitle: String {
@@ -229,10 +223,6 @@ struct ContentView: View {
 
     private func celebrate() {
         confetti = UUID()
-        withAnimation(.spring(response: 0.3, dampingFraction: 0.35)) { bounce = true }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
-            withAnimation(.spring(response: 0.4, dampingFraction: 0.5)) { bounce = false }
-        }
         excited = true
         let id = confetti
         DispatchQueue.main.asyncAfter(deadline: .now() + 3.2) {
@@ -273,7 +263,7 @@ struct CheerCard: View {
     var body: some View {
         ZStack {
             VStack(spacing: 8) {
-                Buddy(excited: true).frame(width: 82, height: 70).padding(-6)
+                Buddy().frame(width: 82, height: 70).padding(-6)
                 Text("전부 끝! 🎉").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(.white)
                 Text("할 일을 모두 완료했어요").font(.system(size: 11, weight: .medium, design: .rounded))
                     .foregroundStyle(.white.opacity(0.9))
