@@ -4,7 +4,7 @@ import ImageIO
 
 /// The character: the Dumbbell Nebula (M27), cut out of a real photo (tools/bake-nebula.py), as a living cloud.
 /// The picture bulges toward the viewer and sways, so it looks solid, and small particles drift outward through it,
-/// taking its colours. A tiny software renderer draws it, so the menu bar icon and the SwiftUI views share one drawing.
+/// taking its colours. A tiny software renderer draws it for the card that cheers.
 enum NebulaArt {
     static let credit = "아령성운 M27 · 사진: Adam Block/Steward Observatory/University of Arizona (CC BY-SA 3.0 US)"
     /// Width / height of the picture.

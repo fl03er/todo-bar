@@ -2,10 +2,10 @@
 
 <img src="docs/character.png" width="88" align="right">
 
-macOS 메뉴바 투두리스트. 작은 아령성운(M27)을 누르면 목록이 열리고, 옆 숫자는 남은 할 일 수.
+macOS 메뉴바 투두리스트. 작은 제임스 웹 우주망원경을 누르면 목록이 열리고, 옆 숫자는 남은 할 일 수.
 터미널이나 Claude Code에서 `todo`로 추가·완료·삭제하면 바로 반영돼. 아이폰 미리알림과도 동기화돼.
 패널에서 오늘 일정도 같이 볼 수 있어.
-전부 끝내면 컨페티가 터지고, 남은 게 없는 동안 성운은 불을 끄고 자 🎉💤
+전부 끝내면 컨페티가 터지고, 남은 게 없는 동안 망원경은 불을 끄고 자 🎉💤
 
 <p align="center"><img src="docs/celebrate.png" width="300"></p>
 
@@ -81,9 +81,11 @@ Sources/Shared/TodoFile.swift   데이터 모델 + 파일 읽기/쓰기 (앱·CL
 Sources/App/                    메뉴바 앱 (AppKit + SwiftUI), ReminderSync.swift = 미리알림 동기화, Agenda.swift = 일정
 Sources/CLI/main.swift          todo CLI
 tools/bake-nebula.py            M27 사진 → 성운 그림(assets/nebula.png)과 앱 아이콘 그림
+tools/bake-telescope.py         망원경 그림 → 메뉴바 아이콘(assets/telescope.png, @2x)
 tools/make-icons.swift          assets/character.png로 앱 아이콘 생성
 promo/                          동기화 영상 소스 (HTML + 병렬 렌더러)
 ```
 
 ## 라이선스
 코드는 MIT. 성운 그림(`assets/nebula.png`, `assets/character.png`, `docs/`의 그림)은 [M27 사진](https://commons.wikimedia.org/wiki/File:M27_-_32-inch_Schulman_Telescope,_Mount_Lemmon.jpg)(Adam Block/Steward Observatory/University of Arizona)을 오려 내고 색을 조금 손본 거라, 원본과 같은 [CC BY-SA 3.0 US](https://creativecommons.org/licenses/by-sa/3.0/us/deed.en)야.
+메뉴바 아이콘(`assets/telescope.png`, `@2x`)은 NASA의 [제임스 웹 우주망원경 그림](https://commons.wikimedia.org/wiki/File:James_Webb_Space_Telescope_2009_top.jpg)(퍼블릭 도메인)으로 만들었어.

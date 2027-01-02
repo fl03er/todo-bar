@@ -39,7 +39,7 @@ final class PanelState: ObservableObject {
     @Published var open = false
 }
 
-/// The little nebula of the menu bar (see NebulaArt), spinning and pulsing.
+/// The little nebula (see NebulaArt), spinning and pulsing.
 struct Buddy: View {
     @Environment(\.displayScale) private var scale
     var body: some View {

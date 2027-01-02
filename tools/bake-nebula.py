@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cuts the Dumbbell Nebula (M27) out of the photo for the menu bar icon, the panel's background and the app icon.
+"""Cuts the Dumbbell Nebula (M27) out of the photo for the panel's background, the card that cheers and the app icon.
 
     python3 tools/bake-nebula.py <photo.jpg>
 

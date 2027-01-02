@@ -7,8 +7,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     var statusItem: NSStatusItem!
     let popover = NSPopover()
 
-    var iconTimer: Timer?
-    var lastIcon = "" // what the icon last drew; redraw only when it changes
+    /// The James Webb Space Telescope (tools/bake-telescope.py), made for exactly the pixels it takes up in the menu bar.
+    let icon = Bundle.main.image(forResource: "telescope")
+    var iconTimer: Timer? // runs only while the icon celebrates
     var excitedUntil = Date.distantPast
 
     func applicationDidFinishLaunching(_ note: Notification) {
@@ -34,38 +35,47 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         sync.start()
         AgendaModel.shared.start()
         store.onAllDone = { [weak self] in
-            self?.excitedUntil = Date().addingTimeInterval(3.5)
+            self?.celebrateIcon()
             self?.showCelebration()
         }
         updateButton()
-
-        // Animate the menu bar icon. 12 fps at rest: it moves so slowly that more would not show.
-        let timer = Timer(timeInterval: 1 / 30, repeats: true) { [weak self] _ in self?.tickIcon() }
-        RunLoop.main.add(timer, forMode: .common)
-        iconTimer = timer
     }
 
     func updateButton() {
         guard let b = statusItem?.button else { return }
-        lastIcon = ""; tickIcon()
+        drawIcon()
         let n = store.remaining
         b.attributedTitle = n == 0 ? NSAttributedString() : NSAttributedString(
             string: " \(n)", attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold)])
         b.toolTip = store.todos.isEmpty ? "할 일 없음" : (n == 0 ? "전부 끝!" : "할 일 \(n)개 남음")
     }
 
-    func tickIcon() {
-        guard let b = statusItem?.button else { return }
-        let t = Date().timeIntervalSinceReferenceDate
-        let excited = Date() < excitedUntil
-        let asleep = !excited && store.remaining == 0 // nothing left to do: the nebula goes dim
-        let key = excited ? "\(t)" : asleep ? "asleep" : "\(Int(t * 12))"
-        if key == lastIcon { return }
-        lastIcon = key
-        let h: CGFloat = 30, w = (h * NebulaArt.aspect).rounded() // the nebula fills 25 of it, the rest is for what flies out
-        let scale = b.window?.backingScaleFactor ?? 2
-        guard let img = NebulaArt.image(Int(w * scale), Int(h * scale), t: t, excited: excited, asleep: asleep) else { return }
-        b.image = NSImage(cgImage: img, size: NSSize(width: w, height: h))
+    func celebrateIcon() {
+        excitedUntil = Date().addingTimeInterval(3.5)
+        iconTimer?.invalidate()
+        let timer = Timer(timeInterval: 1 / 30, repeats: true) { [weak self] timer in
+            guard let self else { return timer.invalidate() }
+            if Date() >= self.excitedUntil { timer.invalidate() }
+            self.drawIcon()
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        iconTimer = timer
+    }
+
+    /// As it is while something is left to do, dim when nothing is, and with light running over it when everything gets done.
+    func drawIcon() {
+        guard let b = statusItem?.button, let icon else { return }
+        let left = excitedUntil.timeIntervalSinceNow
+        if left <= 0 && store.remaining > 0 { b.image = icon; return }
+        b.image = NSImage(size: icon.size, flipped: false) { r in
+            icon.draw(in: r, from: .zero, operation: .sourceOver, fraction: left > 0 ? 1 : 0.45)
+            guard left > 0 else { return true }
+            let x = r.width * (1.4 - 1.8 * (left / 1.1).truncatingRemainder(dividingBy: 1)) // left to right, a bit over three times
+            NSGraphicsContext.current?.compositingOperation = .sourceAtop // only on the telescope, not around it
+            NSGradient(colors: [.clear, .white.withAlphaComponent(0.85), .clear])?
+                .draw(in: NSRect(x: x - 8, y: 0, width: 16, height: r.height), angle: 0)
+            return true
+        }
     }
 
     func popoverWillShow(_ note: Notification) { PanelState.shared.open = true }
